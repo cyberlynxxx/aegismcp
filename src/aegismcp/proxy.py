@@ -201,7 +201,7 @@ class MCPProxy:
                 data = yaml.safe_load(content)
                 if isinstance(data, dict):
                     return data
-            except yaml.YAMLError:
+            except (yaml.YAMLError, RecursionError):
                 pass
 
         # Fallback to JSON
@@ -209,7 +209,7 @@ class MCPProxy:
             data = safe_json_load(policy_path)
             if isinstance(data, dict):
                 return data
-        except (ValueError, OSError):
+        except (ValueError, OSError, RecursionError):
             pass
 
         return {}

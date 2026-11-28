@@ -489,12 +489,16 @@ def scan_python_directory(root: Path, include_tests: bool = False) -> list[ASTFi
     findings = []
     ignore_dirs = {".git", "__pycache__", ".venv", "venv", "env", "dist", "build", ".pytest_cache", ".mypy_cache", "node_modules"}
 
-    for py_file in root.rglob("*.py"):
-        if any(part in ignore_dirs for part in py_file.parts):
-            continue
-        # Skip test files/directories unless explicitly included
-        if not include_tests and (_is_test_file(py_file) or _is_in_test_dir(py_file)):
-            continue
-        findings.extend(scan_python_file(py_file))
+    try:
+        for py_file in root.rglob("*.py"):
+            if any(part in ignore_dirs for part in py_file.parts):
+                continue
+            # Skip test files/directories unless explicitly included
+            if not include_tests and (_is_test_file(py_file) or _is_in_test_dir(py_file)):
+                continue
+            findings.extend(scan_python_file(py_file))
+    except PermissionError:
+        # Skip directories we can't read
+        pass
 
     return findings

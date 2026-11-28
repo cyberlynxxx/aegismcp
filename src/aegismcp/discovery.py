@@ -90,12 +90,16 @@ def discover_mcp_files(root: Path | None = None, auto_discover: bool = True) -> 
         return [root]
 
     # Scan project directory for JSON files that look like MCP configs
-    for json_file in root.rglob("*.json"):
-        # Skip node_modules, .git, __pycache__, etc.
-        if any(part in json_file.parts for part in (".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build")):
-            continue
-        if _looks_like_mcp_config(json_file):
-            files.append(json_file)
+    try:
+        for json_file in root.rglob("*.json"):
+            # Skip node_modules, .git, __pycache__, etc.
+            if any(part in json_file.parts for part in (".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build")):
+                continue
+            if _looks_like_mcp_config(json_file):
+                files.append(json_file)
+    except PermissionError:
+        # Skip directories we can't read
+        pass
 
     # Add platform-specific configs if auto_discover is enabled
     if auto_discover:
@@ -149,7 +153,7 @@ def _looks_like_mcp_config(path: Path) -> bool:
             if isinstance(data, dict):
                 return any(key in data for key in ("mcpServers", "servers", "tools", "resources", "prompts"))
             return False
-        except (json.JSONDecodeError, UnicodeDecodeError, OSError, MemoryError):
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError, MemoryError, RecursionError):
             continue
     return False
 
@@ -158,7 +162,11 @@ def iter_json_files(root: Path) -> Iterator[Path]:
     """Iterate over JSON files in a directory, skipping common ignore dirs."""
     ignore_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".pytest_cache", ".mypy_cache"}
 
-    for json_file in root.rglob("*.json"):
-        if any(part in ignore_dirs for part in json_file.parts):
-            continue
-        yield json_file
+    try:
+        for json_file in root.rglob("*.json"):
+            if any(part in ignore_dirs for part in json_file.parts):
+                continue
+            yield json_file
+    except PermissionError:
+        # Skip directories we can't read
+        return

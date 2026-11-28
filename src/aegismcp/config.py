@@ -89,7 +89,7 @@ class Config:
                     content = content[:10 * 1024 * 1024]
                 data = yaml.safe_load(content) or {}
                 break
-            except (yaml.YAMLError, UnicodeDecodeError, OSError, MemoryError):
+            except (yaml.YAMLError, UnicodeDecodeError, OSError, MemoryError, RecursionError):
                 continue
 
         if data is None:

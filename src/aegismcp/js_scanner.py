@@ -118,10 +118,14 @@ def scan_js_directory(root: Path) -> list[JSFinding]:
     ignore_dirs = {"node_modules", "dist", "build", ".git"}
 
     for ext in ["*.js", "*.ts", "*.mjs", "*.cjs"]:
-        for js_file in root.rglob(ext):
-            if any(part in ignore_dirs for part in js_file.parts):
-                continue
-            scanner = JSScanner(js_file)
-            findings.extend(scanner.scan())
+        try:
+            for js_file in root.rglob(ext):
+                if any(part in ignore_dirs for part in js_file.parts):
+                    continue
+                scanner = JSScanner(js_file)
+                findings.extend(scanner.scan())
+        except PermissionError:
+            # Skip directories we can't read
+            continue
 
     return findings

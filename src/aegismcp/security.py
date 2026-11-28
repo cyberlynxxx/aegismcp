@@ -112,14 +112,20 @@ def safe_json_loads(data: str, max_depth: int = MAX_JSON_DEPTH, max_size: int = 
     if len(data.encode("utf-8")) > max_size:
         raise ValueError(f"JSON payload exceeds maximum size of {max_size} bytes")
 
-    # Parse with custom hook to track depth
-    def _check_depth(obj: Any, current_depth: int = 0) -> Any:
-        if current_depth > max_depth:
-            raise ValueError(f"JSON nesting depth exceeds maximum of {max_depth}")
-        if isinstance(obj, dict):
-            return {k: _check_depth(v, current_depth + 1) for k, v in obj.items()}
-        elif isinstance(obj, list):
-            return [_check_depth(item, current_depth + 1) for item in obj]
+    # Parse with custom hook to track depth (iterative to avoid RecursionError)
+    def _check_depth(obj: Any) -> Any:
+        # Use iterative stack-based traversal to avoid recursion limit
+        stack = [(obj, 0)]
+        while stack:
+            current_obj, current_depth = stack.pop()
+            if current_depth > max_depth:
+                raise ValueError(f"JSON nesting depth exceeds maximum of {max_depth}")
+            if isinstance(current_obj, dict):
+                for v in current_obj.values():
+                    stack.append((v, current_depth + 1))
+            elif isinstance(current_obj, list):
+                for item in current_obj:
+                    stack.append((item, current_depth + 1))
         return obj
 
     try:
@@ -127,6 +133,8 @@ def safe_json_loads(data: str, max_depth: int = MAX_JSON_DEPTH, max_size: int = 
         return _check_depth(parsed)
     except json.JSONDecodeError as e:
         raise ValueError(f"Invalid JSON: {e}")
+    except RecursionError:
+        raise ValueError(f"JSON nesting depth exceeds maximum of {max_depth}")
 
 
 def safe_yaml_load(data: str, max_depth: int = MAX_JSON_DEPTH, max_size: int = MAX_JSON_SIZE) -> Any:

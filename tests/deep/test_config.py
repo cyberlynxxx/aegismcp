@@ -58,3 +58,57 @@ def test_config_edge_cases():
         # Should not crash
         config = Config.load(config_file)
         assert config.fail_on == "HIGH"
+
+
+# Regression tests for hardening (v4.0.1)
+
+def test_config_deeply_nested_yaml_no_crash():
+    """Test that deeply nested YAML doesn't crash with RecursionError."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        config_file = Path(tmpdir) / "aegismcp.yaml"
+
+        # Create deeply nested YAML
+        depth = 1500
+        content = "a: " * depth + "value\n" + "  " * depth
+        config_file.write_text(content, encoding="utf-8")
+
+        # Should not raise RecursionError
+        config = Config.load(config_file)
+        assert config.fail_on == "HIGH"  # Defaults
+
+def test_config_oversized_file_skipped():
+    """Test that config files exceeding 2MB limit are skipped gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        config_file = Path(tmpdir) / "aegismcp.yaml"
+
+        # Create a file > 2MB
+        large_content = "fail_on: " + '"' + 'x' * (3 * 1024 * 1024) + '"\n'
+        config_file.write_text(large_content, encoding="utf-8")
+
+        # Should not crash, should return defaults
+        config = Config.load(config_file)
+        assert config.fail_on == "HIGH"
+
+def test_config_binary_file_skipped():
+    """Test that binary config files are skipped gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        config_file = Path(tmpdir) / "aegismcp.yaml"
+
+        # Write binary data with null bytes
+        config_file.write_bytes(b'fail_on: "HIGH"\x00invalid')
+
+        # Should not crash, should return defaults
+        config = Config.load(config_file)
+        assert config.fail_on == "HIGH"
+
+def test_config_invalid_utf8_file_skipped():
+    """Test that invalid UTF-8 config files are handled gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        config_file = Path(tmpdir) / "aegismcp.yaml"
+
+        # Write invalid UTF-8 sequence
+        config_file.write_bytes(b'fail_on: "HIGH"\xff\xfe')
+
+        # Should not crash, should return defaults
+        config = Config.load(config_file)
+        assert config.fail_on == "HIGH"

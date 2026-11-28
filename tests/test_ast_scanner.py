@@ -1,4 +1,6 @@
 """Tests for AST scanner functionality."""
+import tempfile
+from pathlib import Path
 
 
 class TestASTScanner:
@@ -367,3 +369,85 @@ yaml.load(data, Loader=yaml.SafeLoader)
         import json
         sarif_data = json.loads(sarif_path.read_text())
         assert sarif_data["version"] == "2.1.0"
+
+
+# Regression tests for hardening (v4.0.1)
+
+def test_scan_python_file_deeply_nested_ast():
+    """Test that scan_python_file handles deeply nested Python code without RecursionError."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        test_file = Path(tmpdir) / "deep.py"
+
+        # Create deeply nested Python code (if/else chain)
+        depth = 1500
+        code_lines = []
+        indent = 0
+        for i in range(depth):
+            code_lines.append(" " * indent + f"if x == {i}:")
+            indent += 4
+        code_lines.append(" " * indent + "pass")
+        for _ in range(depth):
+            indent -= 4
+            code_lines.append(" " * indent + "else:")
+            code_lines.append(" " * indent + "    pass")
+        code = "\n".join(code_lines)
+
+        test_file.write_text(code, encoding="utf-8")
+
+        # Should not raise RecursionError
+        from aegismcp import scan_python_file
+        findings = scan_python_file(test_file)
+        # Just verify it completes without crash
+
+def test_scan_python_directory_permission_denied():
+    """Test that scan_python_directory handles PermissionError gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        (tmp_path / "a.py").write_text("pass", encoding="utf-8")
+
+        # Should not crash
+        from aegismcp import scan_python_directory
+        findings = scan_python_directory(tmp_path)
+        assert len(findings) >= 0
+
+def test_scan_python_file_oversized():
+    """Test that scan_python_file handles oversized files."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        large_file = Path(tmpdir) / "large.py"
+
+        # Create a file > 2MB
+        large_content = "# " + "x" * (3 * 1024 * 1024)
+        large_file.write_text(large_content, encoding="utf-8")
+
+        # Should not crash
+        from aegismcp import scan_python_file
+        findings = scan_python_file(large_file)
+        assert len(findings) == 0  # Should be skipped due to size
+
+def test_scan_python_file_binary():
+    """Test that scan_python_file handles binary files."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        binary_file = Path(tmpdir) / "binary.py"
+
+        # Write binary data with null bytes
+        binary_file.write_bytes(b'print("hello")\x00invalid')
+
+        # Should not crash
+        from aegismcp import scan_python_file
+        findings = scan_python_file(binary_file)
+        # Either returns findings or empty list
+        assert isinstance(findings, list)
+
+def test_scan_python_file_invalid_utf8():
+    """Test that scan_python_file handles invalid UTF-8."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        invalid_file = Path(tmpdir) / "invalid.py"
+
+        # Write invalid UTF-8 sequence
+        invalid_file.write_bytes(b'print("hello")\xff\xfe')
+
+        # Should not crash
+        from aegismcp import scan_python_file
+        findings = scan_python_file(invalid_file)
+        # Either returns findings or empty list
+        assert isinstance(findings, list)

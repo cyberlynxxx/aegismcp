@@ -325,12 +325,16 @@ def cmd_ast_scan(args: argparse.Namespace) -> int:
         from .ast_scanner import _is_in_test_dir, _is_test_file
         ignore_dirs = {".git", "__pycache__", ".venv", "venv", "env", "dist", "build", ".pytest_cache", ".mypy_cache", "node_modules"}
         file_count = 0
-        for py_file in target.rglob("*.py"):
-            if any(part in ignore_dirs for part in py_file.parts):
-                continue
-            if not args.include_tests and (_is_test_file(py_file) or _is_in_test_dir(py_file)):
-                continue
-            file_count += 1
+        try:
+            for py_file in target.rglob("*.py"):
+                if any(part in ignore_dirs for part in py_file.parts):
+                    continue
+                if not args.include_tests and (_is_test_file(py_file) or _is_in_test_dir(py_file)):
+                    continue
+                file_count += 1
+        except PermissionError:
+            # Skip directories we can't read
+            pass
 
     # Use new reporter for AST findings
     report_opts = ReportOptions(

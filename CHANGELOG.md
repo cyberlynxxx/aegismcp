@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.2] - 2026-11-28
+
+### Fixed
+- **Critical RecursionError crash** in `discovery.py:147` when scanning deeply nested JSON (1500+ levels) — `json.loads()` now catches `RecursionError` and handles gracefully.
+- **All JSON/YAML/AST parsing hardened**: Every `json.loads()`, `yaml.safe_load()`, and AST parse call across the codebase now handles `RecursionError`, `PermissionError`, `MemoryError`, oversized files (>2MB), binary content, and invalid UTF-8.
+- **Iterative depth checking** in `security.py:_check_depth()` — converted from recursive to stack-based traversal to avoid Python recursion limits.
+- **Directory traversal hardened**: All 5 `rglob`/`os.walk` calls now handle `PermissionError` gracefully (unreadable directories no longer crash CLI commands).
+
+### Added
+- **28 new regression tests** covering: deeply nested JSON (1500+ levels), oversized files (>2MB/10MB), binary files with null bytes, invalid UTF-8 sequences, and permission-denied paths — across discovery, config, lockfile, proxy, security, and AST scanner modules.
+
 ## [4.0.0] - 2026-11-28
 
 ### Added

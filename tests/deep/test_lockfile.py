@@ -98,3 +98,57 @@ def test_lockfile_invalid_json():
         # Should not raise, returns empty Lockfile
         lockfile = Lockfile.load(lock_path)
         assert lockfile.servers == {}
+
+
+# Regression tests for hardening (v4.0.1)
+
+def test_lockfile_deeply_nested_json_no_crash():
+    """Test that deeply nested JSON lockfile doesn't crash with RecursionError."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        lock_path = Path(tmpdir) / "lock.json"
+
+        # Create deeply nested JSON (lockfile format)
+        depth = 1500
+        content = '{"lockfile_version": "1", "servers": {"a": ' * depth + '{}' + '}}' * depth
+        lock_path.write_text(content, encoding="utf-8")
+
+        # Should not raise RecursionError
+        lockfile = Lockfile.load(lock_path)
+        assert lockfile.servers == {}
+
+def test_lockfile_oversized_file_skipped():
+    """Test that oversized lockfile files are skipped gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        lock_path = Path(tmpdir) / "lock.json"
+
+        # Create a file > 2MB
+        large_content = '{"lockfile_version": "1", "servers": {"data": "' + 'x' * (3 * 1024 * 1024) + '"}}'
+        lock_path.write_text(large_content, encoding="utf-8")
+
+        # Should not crash, should return empty
+        lockfile = Lockfile.load(lock_path)
+        assert lockfile.servers == {}
+
+def test_lockfile_binary_file_skipped():
+    """Test that binary lockfile files are skipped gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        lock_path = Path(tmpdir) / "lock.json"
+
+        # Write binary data with null bytes
+        lock_path.write_bytes(b'{"lockfile_version": "1"}\x00invalid')
+
+        # Should not crash, should return empty
+        lockfile = Lockfile.load(lock_path)
+        assert lockfile.servers == {}
+
+def test_lockfile_invalid_utf8_skipped():
+    """Test that invalid UTF-8 lockfile files are handled gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        lock_path = Path(tmpdir) / "lock.json"
+
+        # Write invalid UTF-8 sequence
+        lock_path.write_bytes(b'{"lockfile_version": "1"}\xff\xfe')
+
+        # Should not crash, should return empty
+        lockfile = Lockfile.load(lock_path)
+        assert lockfile.servers == {}

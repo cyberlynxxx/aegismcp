@@ -55,7 +55,7 @@ def _load_mcp_config(config_path: Path) -> dict[str, Any]:
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (json.JSONDecodeError, OSError):
+    except (json.JSONDecodeError, OSError, RecursionError):
         return {}
 
     # Handle both "mcpServers" (Claude Desktop) and "servers" formats

@@ -74,3 +74,71 @@ def test_validate_file_size():
         valid, msg = validate_file_size(large_file, max_size=2 * 1024 * 1024)
         assert valid is False
         assert "exceeds limit" in msg
+
+
+# Regression tests for hardening (v4.0.1)
+
+def test_load_policy_config_deeply_nested_yaml_no_crash():
+    """Test that deeply nested YAML policy doesn't crash with RecursionError."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        policy_file = Path(tmpdir) / "policy.yaml"
+
+        # Create deeply nested YAML
+        depth = 1500
+        content = "a: " * depth + "value\n" + "  " * depth
+        policy_file.write_text(content, encoding="utf-8")
+
+        # Should not raise RecursionError
+        config = MCPProxy.load_policy_config(policy_file)
+        assert config == {}
+
+def test_load_policy_config_deeply_nested_json_no_crash():
+    """Test that deeply nested JSON policy doesn't crash with RecursionError."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        policy_file = Path(tmpdir) / "policy.json"
+
+        # Create deeply nested JSON
+        depth = 1500
+        content = "{" + '"a":' * depth + "{}" + "}" * depth
+        policy_file.write_text(content, encoding="utf-8")
+
+        # Should not raise RecursionError
+        config = MCPProxy.load_policy_config(policy_file)
+        assert config == {}
+
+def test_load_policy_config_oversized_file_skipped():
+    """Test that oversized policy files are skipped."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        policy_file = Path(tmpdir) / "policy.yaml"
+
+        # Create a file > 2MB
+        large_content = "block_critical: " + '"' + 'x' * (3 * 1024 * 1024) + '"\n'
+        policy_file.write_text(large_content, encoding="utf-8")
+
+        # Should not crash, should return empty
+        config = MCPProxy.load_policy_config(policy_file)
+        assert config == {}
+
+def test_load_policy_config_binary_file_skipped():
+    """Test that binary policy files are skipped gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        policy_file = Path(tmpdir) / "policy.yaml"
+
+        # Write binary data with null bytes
+        policy_file.write_bytes(b'block_critical: true\x00invalid')
+
+        # Should not crash, should return empty
+        config = MCPProxy.load_policy_config(policy_file)
+        assert config == {}
+
+def test_load_policy_config_invalid_utf8_skipped():
+    """Test that invalid UTF-8 policy files are handled gracefully."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        policy_file = Path(tmpdir) / "policy.yaml"
+
+        # Write invalid UTF-8 sequence
+        policy_file.write_bytes(b'block_critical: true\xff\xfe')
+
+        # Should not crash, should return a dict with invalid UTF-8 characters replaced
+        config = MCPProxy.load_policy_config(policy_file)
+        assert config == {'block_critical': 'true��'}
