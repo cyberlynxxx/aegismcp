@@ -1,5 +1,5 @@
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -92,7 +92,7 @@ def test_safe_json_loads_invalid_utf8():
     # This tests the JSON parsing, not file reading
     invalid_json = '{"key": "\ud800"}'  # Surrogate character - invalid in JSON
     try:
-        result = safe_json_loads(invalid_json)
+        safe_json_loads(invalid_json)
         # Might parse depending on Python version
     except ValueError:
         pass  # Expected for invalid JSON

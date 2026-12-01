@@ -1,5 +1,4 @@
 """Deep tests for Discovery module."""
-import json
 import tempfile
 from pathlib import Path
 

@@ -396,7 +396,7 @@ def test_scan_python_file_deeply_nested_ast():
 
         # Should not raise RecursionError
         from aegismcp import scan_python_file
-        findings = scan_python_file(test_file)
+        scan_python_file(test_file)
         # Just verify it completes without crash
 
 def test_scan_python_directory_permission_denied():

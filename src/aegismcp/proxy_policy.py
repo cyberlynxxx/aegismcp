@@ -57,5 +57,5 @@ class ProxyPolicy:
                 audit_log=data.get("audit_log"),
                 rate_limit=data.get("rate_limit", 100),
             )
-        except (yaml.YAMLError, UnicodeDecodeError, OSError, MemoryError, RecursionError):  # noqa: BLE001
+        except (yaml.YAMLError, UnicodeDecodeError, OSError, MemoryError, RecursionError):
             return cls()
